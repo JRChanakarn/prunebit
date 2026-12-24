@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DiskbitCore
+@testable import PrunebitCore
 
 @Suite struct SafetyTests {
     var merged: Facts {

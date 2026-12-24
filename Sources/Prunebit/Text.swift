@@ -1,8 +1,8 @@
 import SwiftUI
-import DiskbitCore
+import PrunebitCore
 
 /// English by default, Thai when the Mac's first language is Thai.
-private let thai = Locale.preferredLanguages.first?.hasPrefix("th") ?? false // try it: Diskbit -AppleLanguages "(th)"
+private let thai = Locale.preferredLanguages.first?.hasPrefix("th") ?? false // try it: Prunebit -AppleLanguages "(th)"
 func L(_ english: String, _ thaiText: String) -> String { thai ? thaiText : english }
 
 enum Format {

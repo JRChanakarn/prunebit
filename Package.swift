@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "Diskbit",
+    name: "Prunebit",
     platforms: [.macOS(.v14)],
     targets: [
         // Pure logic: finding worktrees, deciding what is safe to remove, removing it.
-        .target(name: "DiskbitCore"),
+        .target(name: "PrunebitCore"),
         // The window app (SwiftUI).
-        .executableTarget(name: "Diskbit", dependencies: ["DiskbitCore"]),
-        .testTarget(name: "DiskbitCoreTests", dependencies: ["DiskbitCore"]),
+        .executableTarget(name: "Prunebit", dependencies: ["PrunebitCore"]),
+        .testTarget(name: "PrunebitCoreTests", dependencies: ["PrunebitCore"]),
     ]
 )

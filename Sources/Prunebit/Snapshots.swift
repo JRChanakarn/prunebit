@@ -1,9 +1,9 @@
 #if DEBUG
 import AppKit
 import SwiftUI
-import DiskbitCore
+import PrunebitCore
 
-/// `Diskbit --snapshot <folder>` draws every screen with made-up data, for checking the design.
+/// `Prunebit --snapshot <folder>` draws every screen with made-up data, for checking the design.
 @MainActor
 enum Snapshots {
     static func render(to folder: String) {
@@ -27,10 +27,10 @@ enum Snapshots {
         shoot("summary", RootView(), store, folder)
     }
 
-    /// `Diskbit --smoke <repo folder> <pictures folder>` runs the real flow, deletion included.
-    /// Only accepts a folder with a `.diskbit-smoke` marker, so it can't be pointed at real work.
+    /// `Prunebit --smoke <repo folder> <pictures folder>` runs the real flow, deletion included.
+    /// Only accepts a folder with a `.prunebit-smoke` marker, so it can't be pointed at real work.
     static func smoke(_ root: String, picturesIn folder: String) {
-        guard FileManager.default.fileExists(atPath: root + "/.diskbit-smoke") else { print("no marker, refusing"); return }
+        guard FileManager.default.fileExists(atPath: root + "/.prunebit-smoke") else { print("no marker, refusing"); return }
         NSApplication.shared.setActivationPolicy(.prohibited)
         func wait(_ what: String, _ done: () -> Bool) {
             let limit = Date().addingTimeInterval(30)

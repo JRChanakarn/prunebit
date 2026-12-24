@@ -1,13 +1,13 @@
 import Foundation
 import Testing
-@testable import DiskbitCore
+@testable import PrunebitCore
 
 /// Real git repos in a temporary folder. Nothing outside it is touched.
 @Suite final class WorktreeTests {
     let base: String, repo: String
 
     init() throws {
-        base = realPath(NSTemporaryDirectory()) + "/diskbit-" + UUID().uuidString
+        base = realPath(NSTemporaryDirectory()) + "/prunebit-" + UUID().uuidString
         repo = base + "/app"
         try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
         git(repo, "init", "-q", "-b", "main")

@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import DiskbitCore
+import PrunebitCore
 
 struct RootView: View {
     @EnvironmentObject var store: Store

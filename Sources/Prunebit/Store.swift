@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 import UserNotifications
-import DiskbitCore
+import PrunebitCore
 
 enum Settings {
     static var roots: [String] {
@@ -199,8 +199,8 @@ final class Store: ObservableObject {
                 if on {
                     guard Bundle.main.bundleIdentifier != nil,
                           try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
-                        dailyError = L("Allow notifications for Diskbit in System Settings first.",
-                                       "เปิดการแจ้งเตือนของ Diskbit ใน System Settings ก่อน")
+                        dailyError = L("Allow notifications for Prunebit in System Settings first.",
+                                       "เปิดการแจ้งเตือนของ Prunebit ใน System Settings ก่อน")
                         return
                     }
                     try service.register()

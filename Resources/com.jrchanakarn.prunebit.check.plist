@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>com.jrchanakarn.diskbit.check</string>
+	<string>com.jrchanakarn.prunebit.check</string>
 	<key>BundleProgram</key>
-	<string>Contents/MacOS/Diskbit</string>
+	<string>Contents/MacOS/Prunebit</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>Diskbit</string>
+		<string>Prunebit</string>
 		<string>--check</string>
 	</array>
 	<key>StartCalendarInterval</key>

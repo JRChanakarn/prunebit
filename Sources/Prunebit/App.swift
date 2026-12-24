@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UserNotifications
-import DiskbitCore
+import PrunebitCore
 
 @main
 enum Main {
@@ -17,7 +17,7 @@ enum Main {
             Snapshots.smoke(arguments[i + 1], picturesIn: arguments[i + 2]); return
         }
         #endif
-        DiskbitApp.main()
+        PrunebitApp.main()
     }
 
     private static func dump() {
@@ -27,12 +27,12 @@ enum Main {
     }
 }
 
-struct DiskbitApp: App {
+struct PrunebitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = Store()
 
     var body: some Scene {
-        Window("Diskbit", id: "main") {
+        Window("Prunebit", id: "main") {
             RootView().environmentObject(store)
                 .frame(minWidth: 720, minHeight: 540)
                 .task { store.readDaily() }
@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// Scan only. It never removes anything; it just says how much is waiting.
 enum DailyCheck {
-    static let plist = "com.jrchanakarn.diskbit.check.plist"
+    static let plist = "com.jrchanakarn.prunebit.check.plist"
 
     static func run() {
         guard Bundle.main.bundleIdentifier != nil else { return }
@@ -65,8 +65,8 @@ enum DailyCheck {
         guard safe.count >= Settings.threshold else { return }
         let content = UNMutableNotificationContent()
         content.title = L("\(safe.count) finished worktrees can go", "ลบ worktree ที่เสร็จแล้วได้ \(safe.count) อัน")
-        content.body = L("Up to \(Format.size(safe.total)) back. Open Diskbit to review.",
-                         "ได้คืนสูงสุด \(Format.size(safe.total)) เปิด Diskbit เพื่อดูก่อนลบ")
+        content.body = L("Up to \(Format.size(safe.total)) back. Open Prunebit to review.",
+                         "ได้คืนสูงสุด \(Format.size(safe.total)) เปิด Prunebit เพื่อดูก่อนลบ")
         let done = DispatchSemaphore(value: 0)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daily", content: content, trigger: nil)) { _ in
             done.signal()
