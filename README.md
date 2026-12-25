@@ -43,7 +43,7 @@ zsh scripts/bundle.sh --open   # build/Prunebit.app
 
 `build/Prunebit.app/Contents/MacOS/Prunebit --dump` prints one scan and exits.
 
-The website is in `site/` and builds into `docs/`: `cd site && npm install && npm run build`.
+The website (English and Thai, words in `site/text.json`) is in `site/` and builds into `docs/`: `cd site && npm install && npm run build`.
 
 ## Credits
 
