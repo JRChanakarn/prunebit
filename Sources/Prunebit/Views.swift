@@ -2,169 +2,128 @@ import AppKit
 import SwiftUI
 import PrunebitCore
 
-struct RootView: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        Group {
-            switch store.screen {
-            case .start: StartView()
-            case .scanning: ScanningView()
-            case .list: ListView()
-            case .removing: RemovingView()
-            case .summary: SummaryView()
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $store.confirming) { ConfirmView().environmentObject(store) }
-    }
-}
-
-struct StartView: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(L("Find leftover worktrees", "หา worktree ที่ค้างอยู่ในเครื่อง")).font(.title.bold())
-            Text(L("Scan these folders, then pick what to remove from the list. Scanning changes nothing.",
-                   "สแกนโฟลเดอร์ข้างล่างนี้ แล้วเลือกจากรายการว่าจะลบอันไหน การสแกนไม่แก้อะไรในเครื่อง"))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(store.roots, id: \.self) { root in
-                    HStack {
-                        Image(systemName: "folder").foregroundStyle(.secondary)
-                        Text((root as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Button(L("Don't scan this folder", "ไม่ต้องสแกนโฟลเดอร์นี้"), systemImage: "xmark") { store.removeFolder(root) }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless)
-                    }
-                }
-                Button(L("Add folder…", "เพิ่มโฟลเดอร์…"), systemImage: "plus") { store.addFolder() }.buttonStyle(.borderless)
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            Button { store.scan() } label: { Text(L("Scan", "สแกน")).frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
-                .disabled(store.roots.isEmpty)
-            HStack(spacing: 6) {
-                Toggle(L("Check every day and notify me at", "เช็คให้ทุกวัน แจ้งเตือนเมื่อลบได้ครบ"),
-                       isOn: Binding(get: { store.daily }, set: { store.setDaily($0) })).toggleStyle(.checkbox)
-                Picker("", selection: $store.threshold) { ForEach([1, 3, 5, 10, 20], id: \.self) { Text("\($0)").tag($0) } }
-                    .labelsHidden().fixedSize().accessibilityLabel(L("Worktrees before notifying", "จำนวน worktree ก่อนแจ้งเตือน"))
-                Text(L("worktrees", "อัน"))
-            }
-            .font(.callout).foregroundStyle(.secondary).padding(.top, 6)
-            if let error = store.dailyError { Text(error).font(.callout).foregroundStyle(.red) }
-        }
-        .frame(width: 440).padding()
-    }
-}
-
-struct ScanningView: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        VStack(spacing: 12) {
-            if store.progress.total > 0 {
-                ProgressView(value: Double(store.progress.done), total: Double(store.progress.total)).frame(width: 260)
-                Text(L("Checking \(store.progress.done) of \(store.progress.total) worktrees",
-                       "เช็คแล้ว \(store.progress.done) จาก \(store.progress.total) worktree")).monospacedDigit()
-            } else {
-                ProgressView()
-                Text(L("Looking for worktrees…", "กำลังหา worktree…"))
-            }
-            Text(L("Read-only. Nothing is removed until you confirm.", "อ่านอย่างเดียว ไม่ลบอะไรจนกว่าคุณจะยืนยัน"))
-                .font(.callout).foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct Chip: View {
     let creator: Creator
     var count: Int?
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(creator.color).frame(width: 7, height: 7)
-            Text(creator.label + (count.map { " · \($0)" } ?? "")).font(.callout)
+            Text(creator.label + (count.map { " \($0)" } ?? "")).font(Theme.text(12))
         }
         .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+        .background(Theme.well, in: Capsule())
     }
 }
 
 struct ListView: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     @EnvironmentObject var store: Store
+    private var cutting: Bool { store.screen == .removing }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button(L("Folders", "โฟลเดอร์"), systemImage: "chevron.left") { store.screen = .start }.buttonStyle(.borderless)
-                TextField(L("Search name, repo or agent", "ค้นหาชื่องาน repo หรือ agent"), text: $store.search)
-                    .textFieldStyle(.roundedBorder)
-                Button(L("Scan again", "สแกนใหม่"), systemImage: "arrow.clockwise") { store.scan() }
+                Button { store.screen = .start } label: { Label(L("Folders", "โฟลเดอร์"), systemImage: "chevron.left") }
+                    .buttonStyle(QuietButton()).disabled(cutting)
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.soft)
+                    TextField(L("Search name, repo or agent", "ค้นหาชื่องาน repo หรือ agent"), text: $store.search).textFieldStyle(.plain).disabled(cutting)
+                    if !store.search.isEmpty {
+                        Button(L("Clear search", "ล้างคำค้น"), systemImage: "xmark.circle.fill") { store.search = "" }
+                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Theme.soft)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Theme.paper, in: Capsule()).overlay { Capsule().strokeBorder(Theme.line) }
+                Button { store.scan() } label: { Label(L("Scan again", "สแกนใหม่"), systemImage: "arrow.clockwise") }
+                    .buttonStyle(QuietButton()).disabled(cutting)
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            Divider()
+            .padding(.leading, 86).padding(.trailing, 16).frame(height: 58) // clear of the window buttons
+            .background { Sky() }
             if groups.isEmpty {
                 Text(store.trees.isEmpty ? L("No worktrees in these folders", "ไม่มี worktree ในโฟลเดอร์ที่เลือก")
                                          : L("Nothing matches your search", "ไม่เจอรายการที่ค้นหา"))
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .foregroundStyle(Theme.soft).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                        ForEach(groups, id: \.self) { verdict in
-                            let items = store.visible(verdict)
-                            Section {
-                                ForEach(items) { tree in
-                                    Row(tree: tree)
-                                    Divider().padding(.leading, 44)
-                                }
-                            } header: { GroupHeader(verdict: verdict, items: items) }
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                            ForEach(groups, id: \.self) { verdict in
+                                let items = store.visible(verdict)
+                                Section {
+                                    ForEach(Array(items.enumerated()), id: \.element.id) { index, tree in
+                                        CutRow(tree: tree, order: index).zIndex(store.snipped.contains(tree.id) || store.removingNow?.id == tree.id ? 1 : 0)
+                                    }
+                                } header: { GroupHeader(verdict: verdict, items: items) }
+                            }
                         }
+                    }
+                    .onChange(of: store.removingNow?.id) { _, id in
+                        guard let id else { return }
+                        withAnimation(still ? nil : .easeOut(duration: 0.2)) { scroll.scrollTo(id, anchor: .center) }
                     }
                 }
             }
-            Divider()
+            Rectangle().fill(Theme.line).frame(height: 1)
             HStack(spacing: 12) {
-                if store.chosen.isEmpty {
-                    Text(L("Tick the worktrees you want to remove", "ติ๊กเลือก worktree ที่อยากลบ")).foregroundStyle(.secondary)
+                if cutting {
+                    Text(Format.size(store.outcome.removed.total)).font(Theme.title(22)).foregroundStyle(Theme.leaf)
+                        .contentTransition(.numericText())
+                    Text(L("Removed \(store.outcome.removed.count) of \(store.progress.total)",
+                           "ลบแล้ว \(store.outcome.removed.count) จาก \(store.progress.total) อัน")).monospacedDigit()
+                } else if store.chosen.isEmpty {
+                    Text(L("Tick the worktrees you want to remove", "ติ๊กเลือก worktree ที่อยากลบ")).foregroundStyle(Theme.soft)
                 } else {
-                    Text(L("\(store.chosen.count) selected · \(Format.size(store.chosen.total))",
-                           "เลือกไว้ \(store.chosen.count) อัน · \(Format.size(store.chosen.total))")).fontWeight(.semibold).monospacedDigit()
-                    Button(L("Clear", "ล้างที่เลือก")) { store.picked = [] }.buttonStyle(.link)
+                    Text(Format.size(store.chosen.total)).font(Theme.title(22)).foregroundStyle(Theme.cut).contentTransition(.numericText())
+                    Text(L("\(store.chosen.count) selected", "เลือกไว้ \(store.chosen.count) อัน")).monospacedDigit()
+                    Button(L("Clear", "ล้างที่เลือก")) { store.picked = [] }.buttonStyle(.plain).underline().foregroundStyle(Theme.soft)
                 }
                 Spacer()
-                Text(L("\(Format.size(store.free)) free", "เครื่องว่าง \(Format.size(store.free))")).foregroundStyle(.secondary)
-                Button(L("Remove…", "ลบ…")) { store.confirm() }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(store.chosen.isEmpty)
+                Text(L("\(Format.size(store.free)) free", "เครื่องว่าง \(Format.size(store.free))")).foregroundStyle(Theme.soft)
+                if cutting {
+                    Button(L("Stop after this one", "หยุดหลังอันนี้")) { store.stopRemoving() }.buttonStyle(QuietButton())
+                } else {
+                    Button { store.confirm() } label: { Label(L("Remove…", "ลบ…"), systemImage: "scissors") }
+                        .buttonStyle(PillButton(color: Theme.red)).disabled(store.chosen.isEmpty)
+                }
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            .padding(.horizontal, 18).frame(height: 60).background(Theme.paper)
+            .animation(still ? nil : .snappy(duration: 0.25), value: store.picked)
+            .animation(still ? nil : .snappy(duration: 0.25), value: store.outcome.removed.count)
         }
+        .background(Theme.sheet)
     }
     private var groups: [Verdict] { [.safe, .review, .keep].filter { !store.visible($0).isEmpty } }
 }
 
 struct GroupHeader: View {
+    @Environment(\.colorScheme) private var scheme
     @EnvironmentObject var store: Store
     let verdict: Verdict
     let items: [Worktree]
     var body: some View {
+        let left = items.filter { !store.snipped.contains($0.id) }
         let all = items.allSatisfy { store.picked.contains($0.id) }
-        HStack(spacing: 8) {
-            Circle().fill(verdict.color).frame(width: 9, height: 9)
-            Text(verdict.label).font(.headline)
-            Text("\(items.count) · \(Format.size(items.total))").foregroundStyle(.secondary).monospacedDigit()
-            Text(verdict.hint).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 10) {
+            Art.image(verdict.picture).resizable().scaledToFit().frame(width: 40, height: 40)
+                .brightness(scheme == .dark ? 0.18 : 0).accessibilityHidden(true)
+            Text(verdict.label).font(Theme.title(17)).foregroundStyle(verdict.color)
+            Text(L("\(left.count), \(Format.size(left.total))", "\(left.count) อัน \(Format.size(left.total))")).fontWeight(.medium).monospacedDigit()
+            Text(verdict.hint).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
             Spacer()
-            if verdict != .keep {
+            if verdict != .keep, store.screen == .list {
                 Button(all ? L("Select none", "ไม่เลือกเลย") : L("Select all", "เลือกทั้งหมด")) { store.setAll(items, !all) }
-                    .buttonStyle(.link)
+                    .buttonStyle(QuietButton())
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 6)
+        .background(Theme.paper)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 }
 
 struct Row: View {
     @EnvironmentObject var store: Store
+    @State private var hovering = false
     let tree: Worktree
     var body: some View {
         let open = store.expanded == tree.id
@@ -172,32 +131,44 @@ struct Row: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 if tree.verdict == .keep {
-                    Image(systemName: "lock.fill").foregroundStyle(.secondary).frame(width: 16)
+                    Image(systemName: "lock.fill").foregroundStyle(Theme.leaf.opacity(0.75)).frame(width: 20)
                         .accessibilityLabel(tree.verdict.label)
                 } else {
                     Toggle(tree.title, isOn: Binding(get: { on }, set: { _ in store.toggle(tree) }))
-                        .toggleStyle(.checkbox).labelsHidden().frame(width: 16)
+                        .toggleStyle(CutCheckbox()).labelsHidden().frame(width: 20)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tree.title).lineLimit(1).truncationMode(.middle)
-                    Text(tree.repoName + " · " + tree.reasons.map(\.text).joined(separator: " · "))
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(tree.title).font(Theme.text(14, .medium)).lineLimit(1).truncationMode(.middle)
+                    if let error = store.failure(tree) {
+                        Text(error.text).font(Theme.text(12)).foregroundStyle(Theme.cut).lineLimit(1).help(error.text)
+                    } else {
+                        Text(([tree.repoName] + tree.reasons.map(\.text)).joined(separator: ", "))
+                            .font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
                 if tree.creator != .unknown { Chip(creator: tree.creator) }
-                Text(Format.size(tree.sizes.total)).monospacedDigit().frame(width: 64, alignment: .trailing)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(Format.size(tree.sizes.total)).fontWeight(.medium).monospacedDigit()
+                    Capsule().fill(on ? Theme.cut : tree.verdict.color.opacity(0.55)) // size next to the biggest one
+                        .frame(width: max(3, 60 * CGFloat(tree.sizes.total) / CGFloat(max(1, store.biggest))), height: 3)
+                }
+                .frame(width: 66, alignment: .trailing)
                 Button(open ? L("Hide details", "ซ่อนรายละเอียด") : L("Show details", "ดูรายละเอียด"),
                        systemImage: open ? "chevron.up" : "chevron.down") { store.expanded = open ? nil : tree.id }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 9)
             .contentShape(Rectangle())
             .onTapGesture {
+                guard store.screen == .list else { return }
                 if tree.verdict == .keep { store.expanded = open ? nil : tree.id } else { store.toggle(tree) }
             }
-            if open { DetailView(tree: tree).padding(.leading, 44).padding(.trailing, 16).padding(.bottom, 14) }
+            if open { DetailView(tree: tree).padding(.leading, 50).padding(.trailing, 16).padding(.bottom, 14) }
+            Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1)
         }
-        .background(on ? Color.accentColor.opacity(0.12) : .clear)
+        .background(on ? Theme.cut.opacity(0.1) : hovering ? Theme.well.opacity(0.6) : .clear)
+        .onHover { hovering = $0 }
     }
 }
 
@@ -218,7 +189,7 @@ struct DetailView: View {
                 line("Branch") { Text(tree.branch ?? L("none (detached)", "ไม่มี (detached)")) }
                 line(L("Folder", "โฟลเดอร์")) { Text((tree.path as NSString).abbreviatingWithTildeInPath) }
                 line(L("Last commit", "commit ล่าสุด")) {
-                    Text(tree.commitSubject + (tree.commitDate.map { " · " + Format.ago($0) } ?? ""))
+                    Text(tree.commitSubject + (tree.commitDate.map { ", " + Format.ago($0) } ?? ""))
                 }
                 if let touched = tree.facts.lastTouched {
                     line(L("Last used", "ใช้ล่าสุด")) { Text(Format.ago(touched)) }
@@ -233,6 +204,7 @@ struct DetailView: View {
                 Button(L("Show in Finder", "เปิดใน Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: tree.path)])
                 }
+                .buttonStyle(QuietButton())
             }
         }
     }
@@ -245,7 +217,7 @@ struct DetailView: View {
     }
     private func line(_ name: String, @ViewBuilder value: () -> some View) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.secondary)
+            Text(name).foregroundStyle(Theme.soft)
             value().fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -255,12 +227,12 @@ struct SizeBar: View {
     let sizes: Sizes
     var body: some View {
         let parts: [(String, Int64, Color)] = [
-            (L("packages", "แพ็กเกจ"), sizes.modules, Color(red: 0.85, green: 0.47, blue: 0.34)),
-            (L("build files", "ไฟล์ build"), sizes.build, .yellow),
-            (L("the rest", "อื่นๆ"), sizes.rest, .gray),
+            (L("packages", "แพ็กเกจ"), sizes.modules, Theme.dry),
+            (L("build files", "ไฟล์ build"), sizes.build, Theme.yellow),
+            (L("the rest", "อื่นๆ"), sizes.rest, Theme.soft),
         ].filter { $0.1 > 0 }
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("What takes the space · ", "อะไรกินพื้นที่ · ") + Format.size(sizes.total)).font(.callout.weight(.semibold))
+            Text(L("What takes the space: ", "อะไรกินพื้นที่: ") + Format.size(sizes.total)).font(Theme.text(12, .semibold))
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     ForEach(parts, id: \.0) { part in
@@ -277,7 +249,7 @@ struct SizeBar: View {
                     }
                 }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(Theme.text(11.5)).foregroundStyle(Theme.soft)
         }
     }
 }
@@ -286,49 +258,55 @@ struct ConfirmView: View {
     @EnvironmentObject var store: Store
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Remove \(store.chosen.count) worktree\(store.chosen.count == 1 ? "" : "s")?", "ลบ worktree \(store.chosen.count) อัน?")).font(.title3.bold())
-            Text(store.checksDone
-                 ? L("Each one was checked again just now. Folders are deleted for good; branches and commits stay in the repo.",
-                     "เช็คซ้ำทีละอันแล้ว โฟลเดอร์จะถูกลบถาวร ส่วน branch และ commit ยังอยู่ใน repo")
-                 : L("Checking each one again before removing…", "กำลังเช็คซ้ำทีละอันก่อนลบ…"))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(L("Remove \(store.chosen.count) worktree\(store.chosen.count == 1 ? "" : "s")?", "ลบ worktree \(store.chosen.count) อัน?")).font(Theme.title(22))
+            HStack(spacing: 10) {
+                Leaves(grown: 1).frame(width: 34, height: 30).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Branches and commits stay in the repo", "branch และ commit ยังอยู่ใน repo")).fontWeight(.semibold)
+                    Text(store.checksDone
+                         ? L("Each one was checked again just now. The folders are deleted for good, not moved to the Trash.",
+                             "เช็กซ้ำทีละอันแล้ว ส่วนโฟลเดอร์จะถูกลบถาวร ไม่ลงถังขยะ")
+                         : L("Checking each one again before removing…", "กำลังเช็กซ้ำทีละอันก่อนลบ…"))
+                        .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) { ForEach(store.chosen) { row($0) } }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
             }
             .frame(height: 260)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+            .background(Theme.well, in: RoundedRectangle(cornerRadius: 8))
             HStack {
                 Spacer()
-                Button(L("Cancel", "ยกเลิก"), role: .cancel) { store.cancelConfirm() }.keyboardShortcut(.cancelAction)
+                Button(L("Cancel", "ยกเลิก"), role: .cancel) { store.cancelConfirm() }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 // No default shortcut on purpose: Return must not delete.
-                Button(L("Remove \(store.ready.count) · \(Format.size(store.ready.total))",
-                         "ลบ \(store.ready.count) อัน · \(Format.size(store.ready.total))"), role: .destructive) { store.removeConfirmed() }
-                    .buttonStyle(.borderedProminent).tint(.red)
+                Button(L("Remove \(store.ready.count), free \(Format.size(store.ready.total))",
+                         "ลบ \(store.ready.count) อัน คืน \(Format.size(store.ready.total))"), role: .destructive) { store.removeConfirmed() }
+                    .buttonStyle(PillButton(color: Theme.red))
                     .disabled(!store.checksDone || store.ready.isEmpty)
             }
         }
-        .padding(20).frame(width: 520)
+        .font(Theme.text(13)).padding(24).frame(width: 520).foregroundStyle(Theme.ink).background(Theme.paper)
     }
 
     private func row(_ tree: Worktree) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Group {
                 switch store.checks[tree.id] ?? .waiting {
-                case .waiting: Image(systemName: "circle.dotted").foregroundStyle(.secondary)
-                case .ready: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                case .changed, .gone: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                case .waiting: Image(systemName: "circle.dotted").foregroundStyle(Theme.soft)
+                case .ready: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.leaf)
+                case .changed, .gone: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.yellow)
                 }
             }
             .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tree.title).lineLimit(1).truncationMode(.middle)
-                Text(note(tree)).font(.caption)
-                    .foregroundStyle(tree.verdict == .review ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                Text(note(tree)).font(Theme.text(11.5))
+                    .foregroundStyle(tree.verdict == .review ? AnyShapeStyle(Theme.yellow) : AnyShapeStyle(Theme.soft))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Text(Format.size(tree.sizes.total)).monospacedDigit().foregroundStyle(.secondary)
+            Text(Format.size(tree.sizes.total)).monospacedDigit().foregroundStyle(Theme.soft)
         }
     }
 
@@ -336,60 +314,7 @@ struct ConfirmView: View {
         switch store.checks[tree.id] {
         case .changed: RemovalError.changed.text
         case .gone: RemovalError.gone.text
-        default: tree.repoName + " · " + tree.reasons.map(\.text).joined(separator: " · ")
-        }
-    }
-}
-
-struct RemovingView: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        VStack(spacing: 12) {
-            ProgressView(value: Double(store.progress.done), total: Double(max(1, store.progress.total))).frame(width: 300)
-            Text(L("Removed \(store.progress.done) of \(store.progress.total)", "ทำแล้ว \(store.progress.done) จาก \(store.progress.total)")).monospacedDigit()
-            Text(store.removingNow?.title ?? " ").foregroundStyle(.secondary).lineLimit(1)
-            Button(L("Stop after this one", "หยุดหลังอันนี้")) { store.stopRemoving() }
-        }
-        .padding()
-    }
-}
-
-struct SummaryView: View {
-    @EnvironmentObject var store: Store
-    @State private var copied = false
-    static let tip = "When your work in a git worktree is merged, remove it with `git worktree remove <path>` (never --force)."
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                Text(Format.size(store.outcome.removed.total)).font(.system(size: 52, weight: .bold)).foregroundStyle(.green)
-                Text(L("\(store.outcome.removed.count) worktree\(store.outcome.removed.count == 1 ? "" : "s") removed · \(Format.size(store.free)) free now",
-                       "ลบไป \(store.outcome.removed.count) worktree · ตอนนี้ว่าง \(Format.size(store.free))")).font(.title3.weight(.semibold))
-                if store.outcome.freed < store.outcome.removed.total / 2 {
-                    Text(L("Free space has gone up by \(Format.size(store.outcome.freed)) so far. macOS can take a while to give space back, and packages shared with other projects stay.",
-                           "พื้นที่ว่างเพิ่มขึ้นแล้ว \(Format.size(store.outcome.freed)) macOS อาจใช้เวลาคืนพื้นที่ และแพ็กเกจที่ใช้ร่วมกับโปรเจ็คอื่นจะยังอยู่"))
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
-                }
-                ForEach(store.outcome.failed, id: \.tree.id) { item in
-                    Label { Text(item.tree.title).bold() + Text("  " + item.error.text) } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    }
-                    .frame(maxWidth: 480, alignment: .leading)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Stop the pile-up", "กันไม่ให้ค้างอีก")).font(.headline)
-                    Text(L("Add this line to CLAUDE.md or AGENTS.md so agents clean up after themselves:",
-                           "ใส่บรรทัดนี้ใน CLAUDE.md หรือ AGENTS.md ให้ agent ลบ worktree เองเมื่องานเสร็จ:")).foregroundStyle(.secondary)
-                    Text(Self.tip).font(.callout.monospaced()).textSelection(.enabled)
-                    Button(copied ? L("Copied", "คัดลอกแล้ว") : L("Copy line", "คัดลอกบรรทัดนี้")) {
-                        NSPasteboard.general.clearContents()
-                        copied = NSPasteboard.general.setString(Self.tip, forType: .string)
-                    }
-                }
-                .padding(14).frame(maxWidth: 480, alignment: .leading)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10)).padding(.top, 12)
-                Button(L("Back to the list", "กลับไปที่รายการ")) { store.screen = .list }.buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 8)
-            }
-            .padding(30).frame(maxWidth: .infinity)
+        default: ([tree.repoName] + tree.reasons.map(\.text)).joined(separator: ", ")
         }
     }
 }

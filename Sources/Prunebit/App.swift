@@ -4,11 +4,13 @@ import UserNotifications
 import PrunebitCore
 
 @main
+@MainActor
 enum Main {
     static func main() {
         let arguments = CommandLine.arguments
         if arguments.contains("--dump") { dump(); return }        // print one read-only scan and exit
         if arguments.contains("--check") { DailyCheck.run(); return } // started by launchd once a day
+        Art.registerFont()
         #if DEBUG
         if let i = arguments.firstIndex(of: "--snapshot"), arguments.count > i + 1 {
             Snapshots.render(to: arguments[i + 1]); return
@@ -34,10 +36,11 @@ struct PrunebitApp: App {
     var body: some Scene {
         Window("Prunebit", id: "main") {
             RootView().environmentObject(store)
-                .frame(minWidth: 720, minHeight: 540)
+                .frame(minWidth: 460, minHeight: 480)
                 .task { store.readDaily() }
         }
-        .defaultSize(width: 780, height: 640)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 500, height: 520)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button(L("Scan", "สแกน")) { store.scan() }

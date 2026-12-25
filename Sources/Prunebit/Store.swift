@@ -31,6 +31,7 @@ final class Store: ObservableObject {
     @Published var checks: [String: Check] = [:]
     @Published var outcome = Outcome()
     @Published var removingNow: Worktree?
+    @Published var snipped: Set<String> = [] // really removed; their rows are falling off the list
     @Published var free: Int64 = 0
     @Published var scannedAt: Date?
     @Published var roots = Settings.roots
@@ -45,6 +46,7 @@ final class Store: ObservableObject {
     var review: [Worktree] { trees.filter { $0.verdict == .review } }
     var keep: [Worktree] { trees.filter { $0.verdict == .keep } }
     var chosen: [Worktree] { trees.filter { picked.contains($0.id) && $0.verdict != .keep } }
+    var biggest: Int64 { trees.map(\.sizes.total).max() ?? 0 }
     var canScan: Bool { !scanning && !confirming && screen != .removing }
     var checksDone: Bool { chosen.allSatisfy { (checks[$0.id] ?? .waiting) != .waiting } }
     var ready: [Worktree] { chosen.filter { checks[$0.id] == .ready } }
@@ -78,13 +80,14 @@ final class Store: ObservableObject {
         picked = [] // the user picks; nothing is ticked for them
         expanded = nil
         search = ""
+        outcome = Outcome()
         free = Scanner.freeSpace()
         scannedAt = Date()
         screen = .list
     }
 
     func toggle(_ tree: Worktree) {
-        guard tree.verdict != .keep else { return }
+        guard screen == .list, tree.verdict != .keep else { return }
         if picked.remove(tree.id) == nil { picked.insert(tree.id) }
     }
 
@@ -98,6 +101,7 @@ final class Store: ObservableObject {
     }
 
     func setAll(_ items: [Worktree], _ on: Bool) {
+        guard screen == .list else { return }
         let ids = items.filter { $0.verdict != .keep }.map(\.id)
         if on { picked.formUnion(ids) } else { picked.subtract(ids) }
     }
@@ -150,6 +154,9 @@ final class Store: ObservableObject {
         confirming = false
         stopRequested = false
         progress = (0, items.count)
+        expanded = nil
+        search = "" // so every row being cut can be seen
+        picked = Set(items.map(\.id))
         screen = .removing
         Task {
             let before = Scanner.freeSpace()
@@ -157,20 +164,40 @@ final class Store: ObservableObject {
                 if stopRequested { break }
                 removingNow = tree
                 switch await Task.detached(priority: .userInitiated, operation: { Remover.remove(tree) }).value {
-                case .success: outcome.removed.append(tree)
+                case .success:
+                    outcome.removed.append(tree)
+                    snip(tree)
                 case .failure(let error): outcome.failed.append((tree, error))
                 }
+                picked.remove(tree.id)
                 progress.done += 1
+                free = Scanner.freeSpace()
             }
             removingNow = nil
+            try? await Task.sleep(for: Self.cutTime) // let the last row land
             free = Scanner.freeSpace()
             outcome.freed = max(0, free - before)
             let gone = Set(outcome.removed.map(\.id))
             trees.removeAll { gone.contains($0.id) }
-            picked.subtract(gone)
+            snipped = []
+            picked = []
             screen = .summary
         }
     }
+
+    static let cutTime = Duration.milliseconds(700)
+
+    /// Only called once git has removed it. The row leaves the list when its fall is over.
+    private func snip(_ tree: Worktree) {
+        snipped.insert(tree.id)
+        Task {
+            try? await Task.sleep(for: Self.cutTime)
+            trees.removeAll { $0.id == tree.id }
+            snipped.remove(tree.id)
+        }
+    }
+
+    func failure(_ tree: Worktree) -> RemovalError? { outcome.failed.first { $0.tree.id == tree.id }?.error }
 
     func stopRemoving() { stopRequested = true }
 

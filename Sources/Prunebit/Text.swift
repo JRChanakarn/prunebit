@@ -34,7 +34,8 @@ extension Creator {
 }
 
 extension Verdict {
-    var color: Color { switch self { case .safe: .green; case .review: .orange; case .keep: .red } }
+    var color: Color { switch self { case .safe: Theme.dry; case .review: Theme.yellow; case .keep: Theme.leaf } }
+    var picture: String { switch self { case .safe: "twig-dry.png"; case .review: "twig-yellow.png"; case .keep: "twig-green.png" } }
     var label: String {
         switch self {
         case .safe: L("Safe to remove", "ลบได้")
@@ -54,7 +55,7 @@ extension Verdict {
 extension Reason {
     var text: String {
         switch self {
-        case .checkFailed(let what): L("Couldn't check it (\(what))", "เช็คไม่สำเร็จ (\(what))")
+        case .checkFailed(let what): L("Couldn't check it (\(what))", "เช็กไม่สำเร็จ (\(what))")
         case .locked: L("Locked, an agent may be using it", "ถูกล็อกอยู่ อาจมี agent ใช้งาน")
         case .operation: L("A rebase or merge is unfinished", "มี rebase หรือ merge ค้างอยู่")
         case .containsWorktree: L("Another worktree is inside it", "มี worktree อื่นอยู่ข้างใน")

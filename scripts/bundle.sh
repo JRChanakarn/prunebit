@@ -22,6 +22,7 @@ lipo -create "${bins[@]}" -output "$APP/Contents/MacOS/Prunebit"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cp Resources/com.jrchanakarn.prunebit.check.plist "$APP/Contents/Library/LaunchAgents/"
+cp -R Resources/Art "$APP/Contents/Resources/Art"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$APP" >/dev/null
 

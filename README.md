@@ -5,6 +5,16 @@ Mac, lists them with what each one is, and removes the ones you pick.
 
 Native macOS app. Scanning is read-only, and nothing is removed until you say so.
 
+![The list of worktrees in Prunebit](docs/app.jpg)
+
+## Install
+
+Download `Prunebit.zip` from the [latest release](https://github.com/JRChanakarn/prunebit/releases/latest), unzip it and
+move Prunebit to Applications. Needs macOS 14 or later, Apple Silicon or Intel.
+
+The app is not notarized by Apple yet, so macOS blocks it the first time. Open it once, close the warning, then go to
+System Settings → Privacy & Security and choose Open Anyway.
+
 ## What counts as safe
 
 | Group | When | You can pick it |
@@ -32,3 +42,16 @@ zsh scripts/bundle.sh --open   # build/Prunebit.app
 ```
 
 `build/Prunebit.app/Contents/MacOS/Prunebit --dump` prints one scan and exits.
+
+The website is in `site/` and builds into `docs/`: `cd site && npm install && npm run build`.
+
+## Credits
+
+Typeface: [Anuphan](https://fonts.google.com/specimen/Anuphan) (OFL), and
+[Chonburi](https://fonts.google.com/specimen/Chonburi) (OFL) on the website. The website is drawn with
+[three.js](https://threejs.org) and [n8ao](https://github.com/N8python/n8ao), using CC0 textures and skies from
+[Poly Haven](https://polyhaven.com).
+
+## License
+
+[MIT](LICENSE)
